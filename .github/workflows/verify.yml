@@ -1,0 +1,16 @@
+name: Offline smoke tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo build --locked --release
+      - run: cargo test --locked --release
+      - run: target/release/hermes-sessions --startup-probe
+      - run: target/release/hermes-sessions --snapshot 100x24
+      - run: python3 -B bridge/main.py --help
