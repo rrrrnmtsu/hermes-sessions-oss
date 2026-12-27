@@ -305,7 +305,16 @@ impl TextInput {
     }
 
     pub fn backspace(&mut self) {
-        self.chars.pop();
+        let mut title = self.as_str();
+        remove_last_grapheme(&mut title);
+        self.chars.truncate(title.chars().count());
+    }
+}
+
+fn remove_last_grapheme(text: &mut String) {
+    use unicode_segmentation::UnicodeSegmentation;
+    if let Some((start, _)) = text.grapheme_indices(true).next_back() {
+        text.truncate(start);
     }
 }
 
@@ -1276,7 +1285,7 @@ impl App {
                 return self.reset_inventory();
             }
             KeyCode::Backspace => {
-                self.search_query.pop();
+                remove_last_grapheme(&mut self.search_query);
                 self.clamp_selected();
             }
             KeyCode::Char(c) => {
@@ -2212,5 +2221,25 @@ fn view_for_digit(c: char) -> View {
         '3' => View::Cron,
         '4' => View::Subagents,
         _ => View::All,
+    }
+}
+
+#[cfg(test)]
+mod grapheme_deletion_tests {
+    use super::{TextInput, remove_last_grapheme};
+
+    #[test]
+    fn backspace_removes_one_visible_character_in_titles_and_search() {
+        for suffix in ["は\u{3099}", "a\u{301}", "👩\u{200d}💻"] {
+            let mut query = format!("前{suffix}");
+            let mut title = TextInput::from_text(&query);
+            title.backspace();
+            remove_last_grapheme(&mut query);
+            assert_eq!(title.as_str(), "前");
+            assert_eq!(query, "前");
+        }
+        let mut empty = String::new();
+        remove_last_grapheme(&mut empty);
+        assert!(empty.is_empty());
     }
 }
